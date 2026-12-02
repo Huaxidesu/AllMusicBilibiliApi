@@ -42,13 +42,22 @@ public final class PlaybackPolicy {
         if (eligible.isEmpty()) {
             return null;
         }
-        List<AudioCandidate> standard = new ArrayList<>();
+        // 优先不需要来源头的地址：客户端不发送 Referer 时也能下载。
+        List<AudioCandidate> noReferer = new ArrayList<>();
         for (AudioCandidate candidate : eligible) {
+            if (!candidate.needsReferer()) {
+                noReferer.add(candidate);
+            }
+        }
+        List<AudioCandidate> base = noReferer.isEmpty() ? eligible : noReferer;
+
+        List<AudioCandidate> standard = new ArrayList<>();
+        for (AudioCandidate candidate : base) {
             if (candidate.port() == STANDARD_PORT) {
                 standard.add(candidate);
             }
         }
-        List<AudioCandidate> pool = standard.isEmpty() ? eligible : standard;
+        List<AudioCandidate> pool = standard.isEmpty() ? base : standard;
         Collections.sort(pool, ordering(quality == Quality.HIGH ? Quality.HIGH : Quality.BALANCED));
         return pool.get(0);
     }

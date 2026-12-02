@@ -162,7 +162,8 @@ public final class CatalogGateway {
                     continue;
                 }
                 candidates.add(new AudioCandidate(track.bandwidth(), secure, url.https(),
-                        url.trustedHost(), url.port(), url.usableUntil(), order));
+                        url.trustedHost(), url.port(), url.usableUntil(), order,
+                        HostProfile.needsReferer(secure)));
                 order++;
             }
         }

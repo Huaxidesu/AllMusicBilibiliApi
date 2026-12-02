@@ -14,9 +14,15 @@ public final class AudioCandidate {
     private final int port;
     private final long usableUntilMillis;
     private final int order;
+    private final boolean needsReferer;
 
     public AudioCandidate(long bandwidthBits, String url, boolean https, boolean trustedHost,
                           int port, long usableUntilMillis, int order) {
+        this(bandwidthBits, url, https, trustedHost, port, usableUntilMillis, order, false);
+    }
+
+    public AudioCandidate(long bandwidthBits, String url, boolean https, boolean trustedHost,
+                          int port, long usableUntilMillis, int order, boolean needsReferer) {
         this.bandwidthBits = bandwidthBits;
         this.url = url;
         this.https = https;
@@ -24,6 +30,7 @@ public final class AudioCandidate {
         this.port = port;
         this.usableUntilMillis = usableUntilMillis;
         this.order = order;
+        this.needsReferer = needsReferer;
     }
 
     public long bandwidthBits() {
@@ -52,5 +59,14 @@ public final class AudioCandidate {
 
     public int order() {
         return order;
+    }
+
+    /**
+     * 该地址是否需要站内来源请求头。
+     *
+     * @return 需要时返回 true
+     */
+    public boolean needsReferer() {
+        return needsReferer;
     }
 }
