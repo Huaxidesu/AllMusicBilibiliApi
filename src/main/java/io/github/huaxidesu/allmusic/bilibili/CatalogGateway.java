@@ -27,10 +27,22 @@ public final class CatalogGateway {
 
     private final BiliHttp http;
     private final OutlineCache outlines;
+    private final CookieJar cookies;
 
-    public CatalogGateway(BiliHttp http, OutlineCache outlines) {
+    public CatalogGateway(BiliHttp http, OutlineCache outlines, CookieJar cookies) {
         this.http = http;
         this.outlines = outlines;
+        this.cookies = cookies;
+    }
+
+    /**
+     * 丢弃混淆键缓存，供 Cookie 变更后重新获取。
+     */
+    void invalidateSearchKey() {
+        synchronized (this) {
+            mixinKey = null;
+            mixinExpireAt = 0L;
+        }
     }
 
     /**
@@ -91,7 +103,7 @@ public final class CatalogGateway {
         long timestamp = System.currentTimeMillis() / 1000L;
         query.put("wts", Long.toString(timestamp));
         query.put("w_rid", WbiSigner.signature(query, key, timestamp));
-        return CatalogParser.parseSearch(http.getJson(SEARCH_API, query));
+        return CatalogParser.parseSearch(http.getJsonWithCookie(SEARCH_API, query, cookies.header()));
     }
 
     /**
@@ -109,7 +121,8 @@ public final class CatalogGateway {
             if (mixinKey != null && now < mixinExpireAt) {
                 return mixinKey;
             }
-            String body = http.getJson(NAV_API, new LinkedHashMap<String, String>());
+            String body = http.getJsonWithCookie(NAV_API,
+                    new LinkedHashMap<String, String>(), cookies.header());
             String image = CatalogParser.navField(body, "img_url");
             String sub = CatalogParser.navField(body, "sub_url");
             String derived = WbiSigner.mixinKey(image, sub);

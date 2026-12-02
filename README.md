@@ -49,9 +49,25 @@ AllMusic 的 B 站音乐源。玩家用 BV、av 或 B 站视频链接点歌，�
 
 非法取值回落到缺省，越界数值会被截断到范围内。
 
+## 管理命令
+
+```text
+/music bcookie status
+/music bcookie set <名称> <值>
+/music bcookie remove <名称>
+/music bcookie import <name=value; name2=value2>
+/music bcookie clear
+```
+
+仅管理员可用：控制台、具备 op 权限的玩家，或 `config.json` 中 `adminList` 里的名字。
+
+Cookie 存在宿主已有的 `cookie.json` 中（域 `bilibili.com`），与网易云共用同一份存储，重启后保留。
+
 ## 已知限制
 
-关键词搜索依赖 B 站的搜索接口签名与设备指纹。当前实现已完成签名计算，但匿名请求仍会收到风控凭证（`v_voucher`）而非结果，因此搜索返回空列表。点歌、取流与播放不依赖搜索，功能正常。需要搜索时可在后续版本接入登录态 Cookie。
+关键词搜索依赖 B 站的搜索接口签名与设备指纹。当前实现已完成签名计算，但匿名请求仍会收到风控凭证（`v_voucher`）而非结果，因此搜索返回空列表。点歌、取流与播放不依赖搜索，功能正常。
+
+要让搜索可用，可用 `/music bcookie` 写入登录态 Cookie（至少 `SESSDATA`）。Cookie 会随每次搜索请求发送，混淆键缓存同时失效以便重新获取。
 
 ## 点歌
 

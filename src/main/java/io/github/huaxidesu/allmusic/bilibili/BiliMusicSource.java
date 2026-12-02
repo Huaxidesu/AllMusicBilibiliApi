@@ -27,6 +27,7 @@ public final class BiliMusicSource implements IMusicApi {
     private static final int PAGE_SIZE = 10;
 
     private final long clockOffset;
+    private final CookieJar cookies = new CookieJar();
     private volatile SourceConfig config = SourceConfig.defaults();
     private volatile CatalogGateway gateway;
     private volatile PlaybackService playback;
@@ -41,10 +42,12 @@ public final class BiliMusicSource implements IMusicApi {
     }
 
     private void rebuild() {
+        HostCommands.install(this);
         SourceConfig current = this.config;
         BiliHttp http = new BiliHttp(current.connectTimeoutMillis(), current.readTimeoutMillis());
         CatalogGateway created = new CatalogGateway(http,
-                new OutlineCache(current.outlineCacheEntries(), current.outlineTtlMillis()));
+                new OutlineCache(current.outlineCacheEntries(), current.outlineTtlMillis()),
+                this.cookies);
         this.gateway = created;
         this.playback = new PlaybackService(created, new PlaybackPolicy());
     }
@@ -58,6 +61,7 @@ public final class BiliMusicSource implements IMusicApi {
             }
         });
         this.config = loaded;
+        cookies.importEntries(CookieStoreBridge.read());
         rebuild();
         log("<yellow>子源状态：" + (loaded.enabled() ? "已启用" : "未启用")
                 + "，音质档位：" + loaded.quality().name().toLowerCase(java.util.Locale.ROOT));
@@ -163,7 +167,103 @@ public final class BiliMusicSource implements IMusicApi {
 
     @Override
     public void command(Object sender, String name, String[] args) {
-        log("<yellow>B 站子源没有自定义命令");
+        if (!canManage(sender)) {
+            reply(sender, "<red>只有管理员可以管理 B 站 Cookie");
+            return;
+        }
+        CookieCommand command = CookieCommand.parse(args);
+        if (command == null) {
+            reply(sender, "<red>用法：/music " + HostCommands.NAME + " set <名称> <值>");
+            return;
+        }
+        switch (command.action()) {
+            case SET:
+                applySet(sender, command);
+                break;
+            case REMOVE:
+                applyRemove(sender, command);
+                break;
+            case CLEAR:
+                cookies.clear();
+                persist();
+                reply(sender, "<yellow>已清空 B 站 Cookie");
+                break;
+            case STATUS:
+                reply(sender, "<yellow>B 站 Cookie：" + cookies.describe());
+                break;
+            case IMPORT:
+                applyImport(sender, command);
+                break;
+            default:
+                reply(sender, "<yellow>/music " + HostCommands.NAME
+                        + " set <名称> <值> | remove <名称> | import <name=value; ...>"
+                        + " | clear | status");
+                break;
+        }
+    }
+
+    /**
+     * 判断执行者是否有权修改 Cookie。
+     *
+     * @param sender 执行者
+     * @return 允许时返回 true
+     */
+    private boolean canManage(Object sender) {
+        if (sender == null) {
+            // 控制台调用时宿主没有玩家对象。
+            return true;
+        }
+        boolean op = AllMusic.side != null && AllMusic.side.checkPermission(sender);
+        String playerName = null;
+        try {
+            java.lang.reflect.Method method = sender.getClass().getMethod("getName");
+            Object value = method.invoke(sender);
+            playerName = value == null ? null : value.toString();
+        } catch (Exception ignored) {
+            playerName = null;
+        }
+        java.util.Set<String> admins = AllMusic.getConfig() == null
+                ? null : AllMusic.getConfig().adminList;
+        return CookieGate.allowed(playerName, admins, op, false);
+    }
+
+    private void applySet(Object sender, CookieCommand command) {
+        if (!cookies.set(command.name(), command.value())) {
+            reply(sender, "<red>名称或值为空");
+            return;
+        }
+        persist();
+        reply(sender, "<green>已写入 " + command.name() + "，当前共 " + cookies.size() + " 项");
+    }
+
+    private void applyRemove(Object sender, CookieCommand command) {
+        if (!cookies.remove(command.name())) {
+            reply(sender, "<red>没有名为 " + command.name() + " 的 Cookie");
+            return;
+        }
+        persist();
+        reply(sender, "<green>已移除 " + command.name() + "，当前共 " + cookies.size() + " 项");
+    }
+
+    private void applyImport(Object sender, CookieCommand command) {
+        if (!cookies.applyRaw(command.value())) {
+            reply(sender, "<red>没有可导入的内容");
+            return;
+        }
+        persist();
+        reply(sender, "<green>已导入，当前共 " + cookies.size() + " 项");
+    }
+
+    private void persist() {
+        CookieStoreBridge.write(cookies.exportEntries());
+        gateway.invalidateSearchKey();
+    }
+
+    private void reply(Object sender, String message) {
+        log(message);
+        if (AllMusic.side != null && sender != null) {
+            AllMusic.side.sendMessage(sender, "<light_purple>[Bilibili]" + message);
+        }
     }
 
     @Override
