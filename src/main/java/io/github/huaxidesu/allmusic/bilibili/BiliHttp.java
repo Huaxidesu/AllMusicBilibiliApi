@@ -45,6 +45,18 @@ public final class BiliHttp {
      * @return 响应体；任何失败都返回 null
      */
     public String getJson(String base, Map<String, String> query) {
+        return getJsonWithCookie(base, query, null);
+    }
+
+    /**
+     * 请求一个 JSON 接口，并附带 Cookie。
+     *
+     * @param base   接口地址
+     * @param query  查询参数
+     * @param cookie Cookie 头；为 null 时不发送
+     * @return 响应体；失败时返回 null
+     */
+    public String getJsonWithCookie(String base, Map<String, String> query, String cookie) {
         HttpURLConnection connection = null;
         try {
             URL url = new URL(base + "?" + encode(query));
@@ -57,6 +69,9 @@ public final class BiliHttp {
             connection.setRequestProperty("Referer", REFERER);
             connection.setRequestProperty("Accept", "application/json, text/plain, */*");
             connection.setRequestProperty("Accept-Encoding", "gzip");
+            if (cookie != null && !cookie.isEmpty()) {
+                connection.setRequestProperty("Cookie", cookie);
+            }
             int code = connection.getResponseCode();
             if (code < 200 || code >= 300) {
                 return null;

@@ -15,6 +15,15 @@ public final class CatalogGateway {
     static final String VIEW_API = "https://api.bilibili.com/x/web-interface/view";
     static final String PLAYURL_API = "https://api.bilibili.com/x/player/playurl";
     static final String SEARCH_API = "https://api.bilibili.com/x/web-interface/wbi/search/type";
+    static final String NAV_API = "https://api.bilibili.com/x/web-interface/nav";
+
+    /**
+     * 混淆键缓存时长，单位毫秒。
+     */
+    private static final long KEY_TTL_MILLIS = 60L * 60L * 1000L;
+
+    private volatile String mixinKey;
+    private volatile long mixinExpireAt;
 
     private final BiliHttp http;
     private final OutlineCache outlines;
@@ -70,11 +79,47 @@ public final class CatalogGateway {
      * @return 搜索结果；失败时返回空列表
      */
     public List<SearchHit> search(String keyword) {
+        // 搜索接口对匿名请求只返回风控凭证（v_voucher），取得登录态前不做无谓的重试。
+        String key = mixinKey();
+        if (key == null) {
+            return new ArrayList<>();
+        }
         Map<String, String> query = new LinkedHashMap<>();
         query.put("search_type", "video");
         query.put("keyword", keyword == null ? "" : keyword);
         query.put("page", "1");
+        long timestamp = System.currentTimeMillis() / 1000L;
+        query.put("wts", Long.toString(timestamp));
+        query.put("w_rid", WbiSigner.signature(query, key, timestamp));
         return CatalogParser.parseSearch(http.getJson(SEARCH_API, query));
+    }
+
+    /**
+     * 取搜索签名用的混淆键。
+     *
+     * @return 混淆键；无法取得时返回 null
+     */
+    private String mixinKey() {
+        long now = System.currentTimeMillis();
+        String cached = mixinKey;
+        if (cached != null && now < mixinExpireAt) {
+            return cached;
+        }
+        synchronized (this) {
+            if (mixinKey != null && now < mixinExpireAt) {
+                return mixinKey;
+            }
+            String body = http.getJson(NAV_API, new LinkedHashMap<String, String>());
+            String image = CatalogParser.navField(body, "img_url");
+            String sub = CatalogParser.navField(body, "sub_url");
+            String derived = WbiSigner.mixinKey(image, sub);
+            if (derived == null) {
+                return null;
+            }
+            mixinKey = derived;
+            mixinExpireAt = now + KEY_TTL_MILLIS;
+            return derived;
+        }
     }
 
     /**

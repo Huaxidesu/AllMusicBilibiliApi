@@ -168,6 +168,40 @@ public final class CatalogParser {
     }
 
     /**
+     * 读取 data 对象中的字段。
+     *
+     * @param body 接口返回的 JSON
+     * @param key  字段名
+     * @return 字段值；无法读取时返回 null
+     */
+    public static String dataField(String body, String key) {
+        JsonObject root = readObject(body);
+        if (root == null) {
+            return null;
+        }
+        JsonObject data = object(root, "data");
+        return data == null ? null : string(data, key);
+    }
+
+    /**
+     * 读取导航响应中的字段。
+     *
+     * @param body 接口返回的 JSON
+     * @param key  字段名
+     * @return 字段值；无法读取时返回 null
+     */
+    public static String navField(String body, String key) {
+        JsonObject root = readObject(body);
+        if (root == null) {
+            return null;
+        }
+        // 未登录时接口返回 -101，但混淆键仍会给出，不按登录状态过滤。
+        JsonObject data = object(root, "data");
+        JsonObject wbi = data == null ? null : object(data, "wbi_img");
+        return wbi == null ? null : string(wbi, key);
+    }
+
+    /**
      * 判断编码标识是否为 AAC-LC。
      *
      * @param codecs 编码标识
