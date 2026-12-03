@@ -12,7 +12,7 @@ repositories {
 // 宿主接口只用于编译，运行期由 AllMusic 提供。
 // 可用 -PallMusicJar=... 覆盖；缺省取本机已部署的服务端 JAR。
 val hostJar = providers.gradleProperty("allMusicJar").orElse(
-    "D:/Game/Minecraft/Server/BC/plugins/[bungeecord]AllMusic_Server-4.2.9.jar"
+    "D:/Game/Minecraft/Server/BC/plugins/[bungeecord]AllMusic_Server-4.3.2.jar"
 )
 
 dependencies {
