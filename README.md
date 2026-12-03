@@ -4,7 +4,9 @@ AllMusic 的 B 站音乐源。玩家用 BV、av 或 B 站视频链接点歌，�
 
 ## 与宿主的关系
 
-本仓库只实现 AllMusic 的 `IMusicApi`。播放、队列、进度同步和客户端解码都由 AllMusic 负责。音频地址交给客户端直接下载，代理不转发音频。
+本仓库只实现 AllMusic 的 `IMusicApi`。播放、队列、进度同步和客户端解码都由 AllMusic 负责（客户端需支持 fMP4 解码，如 [Huaxidesu/AllMusic](https://github.com/Huaxidesu/AllMusic)）。音频地址交给客户端直接下载，代理不转发音频。
+
+若需要与网易云音乐源（`netapi`）共存并按链接/编号形态自动分流，可配合聚合源 [Huaxidesu/AllMusicAggregateApi](https://github.com/Huaxidesu/AllMusicAggregateApi) 使用：将本仓库产物放进 `plugins/AllMusic/api/libs/` 即可，无需放在 `api/`。
 
 ## 构建
 
@@ -20,7 +22,7 @@ AllMusic 的 B 站音乐源。玩家用 BV、av 或 B 站视频链接点歌，�
 
 ## 安装
 
-1. 把产物放进 AllMusic 数据目录的 `api/` 子目录。
+1. 独立使用时把产物放进 AllMusic 数据目录的 `api/` 子目录；搭配 [AllMusicAggregateApi](https://github.com/Huaxidesu/AllMusicAggregateApi) 使用时放进 `api/libs/` 目录。
 2. 在数据目录写 `bilibili-source.json`：
 
 ```json
@@ -84,7 +86,7 @@ Cookie 存在宿主已有的 `cookie.json` 中（域 `bilibili.com`），与网�
 - 输入解析、接口访问、选轨三者分离：`PartRef` 只做规范化，`CatalogGateway` 只做 HTTP 与响应转换，`PlaybackPolicy` 是纯函数。
 - 选轨先过滤不可用候选，再排序：地址必须为 HTTPS、主机名命中允许的 CDN 根域、有效期覆盖曲目时长加 120 秒。优先标准端口，再按码率与有效期排序。
 - 稿件概况走有界缓存，同一稿件的并发查询只发一次请求。音轨地址每次播放都重新获取。
-- 网络使用 JDK 自带 `HttpURLConnection`，不引入额外依赖。响应体上限 64 KiB。
+- 网络使用 JDK 自带 `HttpURLConnection`，不引入额外依赖。响应体上限 4 MiB。
 
 ## 许可
 
