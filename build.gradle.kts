@@ -18,6 +18,7 @@ val hostJar = providers.gradleProperty("allMusicJar").orElse(
 dependencies {
     compileOnly(files(hostJar.get()))
     compileOnly("com.google.code.gson:gson:2.11.0")
+    testImplementation(files(hostJar.get()))
     testImplementation("junit:junit:4.13.2")
     // 测试运行期需要真实 Gson；产物仍由宿主在运行期提供。
     testImplementation("com.google.code.gson:gson:2.11.0")

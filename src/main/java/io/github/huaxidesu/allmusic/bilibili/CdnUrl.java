@@ -70,10 +70,13 @@ public final class CdnUrl {
         }
         int port = uri.getPort() < 0 ? DEFAULT_PORT : uri.getPort();
         boolean https = "https".equals(lower);
-        return new CdnUrl(uri, port, https, matchesRoot(host), deadline(uri.getRawQuery(), nowMillis));
+        return new CdnUrl(uri, port, https, isAllowedHost(host), deadline(uri.getRawQuery(), nowMillis));
     }
 
-    private static boolean matchesRoot(String host) {
+    static boolean isAllowedHost(String host) {
+        if (host == null || host.isEmpty()) {
+            return false;
+        }
         String name = host.toLowerCase(Locale.ROOT);
         for (String root : ROOTS) {
             if (name.equals(root) || name.endsWith("." + root)) {

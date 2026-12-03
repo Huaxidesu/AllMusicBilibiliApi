@@ -11,6 +11,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * AllMusic 的 B 站音乐源。
@@ -147,6 +148,14 @@ public final class BiliMusicSource implements IMusicApi {
             log("<red>没有可用音轨：" + ref.queueId());
         }
         return url;
+    }
+
+    @Override
+    public Map<String, String> getPlayHeaders(String id, String url) {
+        if (!config.enabled()) {
+            return Collections.emptyMap();
+        }
+        return HostProfile.headersFor(url);
     }
 
     @Override
