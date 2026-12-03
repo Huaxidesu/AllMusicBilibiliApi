@@ -4,7 +4,9 @@ AllMusic 的 B 站音乐源。玩家用 BV、av 或 B 站视频链接点歌，�
 
 ## 与宿主的关系
 
-本仓库仅实现 AllMusic 的 `IMusicApi` 接口。播放调度、队列管理、进度同步与客户端解码均由 AllMusic 负责（客户端需支持 fMP4 解码，如 [Huaxidesu/AllMusic](https://github.com/Huaxidesu/AllMusic)）。音频地址下发至客户端直接下载，代理端不转发音频流。
+本仓库仅实现 AllMusic 的 `IMusicApi` 接口。播放调度、队列管理、进度同步与客户端解码均由 AllMusic 负责，音频地址下发至客户端直接下载，代理端不转发音频流。
+
+**客户端要求**：由于 B 站直连音轨为分段 MP4（fMP4）格式且部分节点校验来源请求头，**客户端必须使用已合并 [Coloryr/AllMusic#137](https://github.com/Coloryr/AllMusic/pull/137) 的版本**（在合并前可使用 [Huaxidesu/AllMusic](https://github.com/Huaxidesu/AllMusic) 的 `feat/fmp4-audio` 分支构建）；未包含该 PR 改动的客户端无法正常播放 B 站直连音频。
 
 如需与网易云音乐源（`netapi`）共存并依据输入形态自动分流，可配合聚合源 [Huaxidesu/AllMusicAggregateApi](https://github.com/Huaxidesu/AllMusicAggregateApi) 使用：将本仓库产物放入 `plugins/AllMusic/api/libs/` 即可，无需置于 `api/` 根目录。
 
