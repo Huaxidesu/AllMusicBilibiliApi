@@ -20,9 +20,9 @@ import java.util.zip.GZIPInputStream;
 public final class BiliHttp {
 
     /**
-     * 单份响应的上限，64 KiB 足够覆盖稿件与音轨列表。
+     * 单份响应的上限，4 MiB 足以覆盖含大合集（ugc_season）或多分 P 的稿件响应，同时防止异常大包耗尽内存。
      */
-    static final int MAX_BODY_BYTES = 64 * 1024;
+    static final int MAX_BODY_BYTES = 4 * 1024 * 1024;
 
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
