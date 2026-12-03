@@ -11,10 +11,16 @@ public final class PlaybackService {
 
     private final CatalogGateway gateway;
     private final PlaybackPolicy policy;
+    private final String backupCdnHost;
 
     public PlaybackService(CatalogGateway gateway, PlaybackPolicy policy) {
+        this(gateway, policy, SourceConfig.DEFAULT_BACKUP_CDN_HOST);
+    }
+
+    public PlaybackService(CatalogGateway gateway, PlaybackPolicy policy, String backupCdnHost) {
         this.gateway = gateway;
         this.policy = policy;
+        this.backupCdnHost = backupCdnHost;
     }
 
     /**
@@ -36,6 +42,6 @@ public final class PlaybackService {
         }
         List<AudioCandidate> candidates = CatalogGateway.candidates(tracks, now);
         AudioCandidate chosen = policy.choose(candidates, quality, now, page.durationMillis());
-        return chosen == null ? null : chosen.url();
+        return chosen == null ? null : CdnUrl.rewriteBackupCdn(chosen.url(), backupCdnHost);
     }
 }

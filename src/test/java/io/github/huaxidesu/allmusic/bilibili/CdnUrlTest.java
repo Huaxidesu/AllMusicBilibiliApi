@@ -76,4 +76,31 @@ public class CdnUrlTest {
         assertNull(CdnUrl.parse("not a url", NOW));
         assertNull(CdnUrl.parse("ftp://a.bilivideo.com/x", NOW));
     }
+
+    @Test
+    public void rewritesRegionalBcacheUpgcxcodeHostWithoutReencodingQuery() {
+        String raw = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/16/47/43946804716/43946804716-1-30232.m4s?e=ig8eux%3D&os=bcache&uparams=e%2Cos";
+        String expected = "https://upos-sz-mirrorali.bilivideo.com/upgcxcode/16/47/43946804716/43946804716-1-30232.m4s?e=ig8eux%3D&os=bcache&uparams=e%2Cos";
+        assertEquals(expected, CdnUrl.rewriteBackupCdn(raw, SourceConfig.DEFAULT_BACKUP_CDN_HOST));
+    }
+
+    @Test
+    public void preservesUposMirrorAndMcdnAndResourcePaths() {
+        String upos = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/16/47/a.m4s?e=1%3D";
+        assertEquals(upos, CdnUrl.rewriteBackupCdn(upos, SourceConfig.DEFAULT_BACKUP_CDN_HOST));
+
+        String mcdn = "https://xy1.mcdn.bilivideo.cn:8082/v1/resource/upgcxcode/16/47/a.m4s?os=mcdn";
+        assertEquals(mcdn, CdnUrl.rewriteBackupCdn(mcdn, SourceConfig.DEFAULT_BACKUP_CDN_HOST));
+
+        String cnResource = "https://cn-hbsjz-cm-02-02.bilivideo.com/v1/resource/upgcxcode/16/47/a.m4s?os=bcache";
+        assertEquals(cnResource, CdnUrl.rewriteBackupCdn(cnResource, SourceConfig.DEFAULT_BACKUP_CDN_HOST));
+
+        String cnOsMcdn = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/16/47/a.m4s?os=mcdn";
+        assertEquals(cnOsMcdn, CdnUrl.rewriteBackupCdn(cnOsMcdn, SourceConfig.DEFAULT_BACKUP_CDN_HOST));
+
+        String regional = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/16/47/a.m4s?os=bcache";
+        assertEquals(regional, CdnUrl.rewriteBackupCdn(regional, ""));
+        assertEquals(regional, CdnUrl.rewriteBackupCdn(regional, "evil.example.com"));
+        assertEquals(regional, CdnUrl.rewriteBackupCdn(regional, "xy1.mcdn.bilivideo.cn"));
+    }
 }

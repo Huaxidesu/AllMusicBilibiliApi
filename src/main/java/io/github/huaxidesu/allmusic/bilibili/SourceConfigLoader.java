@@ -70,8 +70,25 @@ public final class SourceConfigLoader {
                 defaults.outlineCacheEntries()), 1L, 4096L);
         long ttl = clamp(number(root, "outlineTtlMillis", defaults.outlineTtlMillis()),
                 1_000L, 86_400_000L);
+        String backupCdnHost = resolveBackupCdnHost(root, defaults.backupCdnHost(), notice);
         return new SourceConfig(bool(root, "enabled", defaults.enabled()), quality,
-                searchEnabled, connect, read, entries, ttl);
+                searchEnabled, connect, read, entries, ttl, backupCdnHost);
+    }
+
+    private static String resolveBackupCdnHost(JsonObject root, String fallback, Notice notice) {
+        String configured = string(root, "backupCdnHost");
+        if (configured == null) {
+            return fallback;
+        }
+        String trimmed = configured.trim().toLowerCase(java.util.Locale.ROOT);
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        if (!CdnUrl.isSimpleHost(trimmed) || !CdnUrl.isAllowedHost(trimmed) || trimmed.contains("mcdn.")) {
+            say(notice, "backupCdnHost 配置无效，使用默认镜像：" + fallback);
+            return fallback;
+        }
+        return trimmed;
     }
 
     private static void say(Notice notice, String message) {

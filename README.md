@@ -52,6 +52,7 @@ AllMusic 的 B 站音乐源。玩家用 BV、av 或 B 站视频链接点歌，�
 | `readTimeoutMillis` | `5000` | 读取超时，范围 500 至 30000 毫秒 |
 | `outlineCacheEntries` | `256` | 稿件概况缓存条数上限 |
 | `outlineTtlMillis` | `600000` | 稿件概况缓存有效时长（毫秒） |
+| `backupCdnHost` | `upos-sz-mirrorali.bilivideo.com` | 地方 `bcache`（`cn-*`）节点统一替换成的官方多线 CDN 主机名；设为 `""` 可禁用替换 |
 
 非法取值会回退至默认值，越界数值会被截断到允许范围内。
 
@@ -88,7 +89,7 @@ Cookie 保存于宿主既有的 `cookie.json` 中（域为 `bilibili.com`），�
 ## 实现要点
 
 - 输入解析、接口访问与选轨逻辑分离：`PartRef` 负责输入规范化，`CatalogGateway` 负责 HTTP 访问与响应转换，`PlaybackPolicy` 为无状态纯函数。
-- 选轨先过滤不可用候选，再执行排序：地址必须为 HTTPS、主机名命中允许的 CDN 根域，且有效期须覆盖曲目时长加 120 秒；排序时优先标准端口与免来源请求头地址，再按码率与有效期排序。
+- 选轨先过滤不可用候选，再执行排序与归一化：地址必须为 HTTPS、主机名命中允许的 CDN 根域，且有效期须覆盖曲目时长加 120 秒；排序时优先需要站内来源的官方 CDN（避开易卡死的 `mcdn` 节点）与 443 标准端口，再按码率与有效期排序；若命中的是 `cn-*` 地方缓存且路径以 `/upgcxcode/` 开头，则按配置改写为官方多线 CDN（默认 `upos-sz-mirrorali.bilivideo.com`）。
 - 稿件概况采用有界缓存，同一稿件的并发查询合并为一次上游请求；音轨地址每次播放均重新获取。
 - 网络层使用 JDK 自带 `HttpURLConnection`，不引入额外第三方依赖，单次响应体上限为 4 MiB。
 

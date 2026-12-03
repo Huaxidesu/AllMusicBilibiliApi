@@ -133,4 +133,86 @@ public final class CdnUrl {
     public String secureUrl() {
         return https ? uri.toString() : null;
     }
+
+    static boolean isSimpleHost(String host) {
+        if (host == null || host.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z')
+                    || (c >= '0' && c <= '9')
+                    || c == '-'
+                    || c == '.';
+            if (!ok) {
+                return false;
+            }
+        }
+        return !host.startsWith(".") && !host.endsWith(".") && !host.contains("..");
+    }
+
+    /**
+     * 将单线地方缓存节点（如 {@code cn-*-*.bilivideo.com/upgcxcode/...}）归一化到指定多线官方镜像。
+     * <p>
+     * 仅对非 {@code mcdn}、路径以 {@code /upgcxcode/} 开头且查询参数不是 {@code os=mcdn} 的地址生效，
+     * 避免破坏 {@code /v1/resource/} 路径或 {@code mcdn} 签名而引发 403；
+     * 已经是 {@code upos-*} 的官方云镜像地址原样保留。拼接时直接使用原始编码后的 path/query，
+     * 防止 {@link URI} 多参构造器对 {@code %3D} 等参数二次编码。
+     *
+     * @param url        待下发的播放地址
+     * @param targetHost 目标官方镜像主机名；为空时不改写
+     * @return 归一化后的地址，或原地址
+     */
+    static String rewriteBackupCdn(String url, String targetHost) {
+        if (url == null || targetHost == null) {
+            return url;
+        }
+        String replacement = targetHost.trim().toLowerCase(Locale.ROOT);
+        if (replacement.isEmpty() || !isSimpleHost(replacement)
+                || !isAllowedHost(replacement) || replacement.contains("mcdn.")) {
+            return url;
+        }
+        URI parsed;
+        try {
+            parsed = new URI(url.trim());
+        } catch (URISyntaxException e) {
+            return url;
+        }
+        String scheme = parsed.getScheme();
+        String host = parsed.getHost();
+        if (scheme == null || !"https".equalsIgnoreCase(scheme) || host == null) {
+            return url;
+        }
+        String lowerHost = host.toLowerCase(Locale.ROOT);
+        if (!lowerHost.startsWith("cn-") || lowerHost.contains("mcdn.") || !isAllowedHost(lowerHost)) {
+            return url;
+        }
+        String rawPath = parsed.getRawPath();
+        if (rawPath == null || !rawPath.startsWith("/upgcxcode/")) {
+            return url;
+        }
+        String rawQuery = parsed.getRawQuery();
+        if (hasQueryParam(rawQuery, "os", "mcdn")) {
+            return url;
+        }
+        StringBuilder rebuilt = new StringBuilder();
+        rebuilt.append("https://").append(replacement).append(rawPath);
+        if (rawQuery != null && !rawQuery.isEmpty()) {
+            rebuilt.append('?').append(rawQuery);
+        }
+        return rebuilt.toString();
+    }
+
+    private static boolean hasQueryParam(String rawQuery, String key, String expectedValue) {
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return false;
+        }
+        String prefix = key + "=";
+        for (String pair : rawQuery.split("&")) {
+            if (pair.startsWith(prefix)) {
+                return expectedValue.equalsIgnoreCase(pair.substring(prefix.length()));
+            }
+        }
+        return false;
+    }
 }

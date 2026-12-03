@@ -42,14 +42,14 @@ public final class PlaybackPolicy {
         if (eligible.isEmpty()) {
             return null;
         }
-        // 优先不需要来源头的地址：客户端不发送 Referer 时也能下载。
-        List<AudioCandidate> noReferer = new ArrayList<>();
+        // 优先官方 CDN 节点（避开易卡死/限速的 mcdn PCDN 节点）；客户端已支持携带 Referer。
+        List<AudioCandidate> officialCdn = new ArrayList<>();
         for (AudioCandidate candidate : eligible) {
-            if (!candidate.needsReferer()) {
-                noReferer.add(candidate);
+            if (candidate.needsReferer()) {
+                officialCdn.add(candidate);
             }
         }
-        List<AudioCandidate> base = noReferer.isEmpty() ? eligible : noReferer;
+        List<AudioCandidate> base = officialCdn.isEmpty() ? eligible : officialCdn;
 
         List<AudioCandidate> standard = new ArrayList<>();
         for (AudioCandidate candidate : base) {

@@ -10,9 +10,9 @@ import java.util.Map;
 /**
  * 判断 CDN 主机是否需要站内来源请求头。
  * <p>
- * 实测 B 站的部分镜像主机（如 upos-sz-*）在缺少 Referer 时返回 403，
- * 而 mcdn 主机不需要。这里按主机名归类，供选轨优先使用免来源头的地址，
- * 并向宿主声明需要附加的站内来源请求头。
+ * 实测 B 站官方镜像主机（如 {@code upos-sz-*}、{@code cn-*}）在缺少 Referer 时返回 403，
+ * 而 {@code mcdn} 节点易限速或传输卡死；这里按主机名归类，供选轨优先官方 CDN、
+ * 避开 {@code mcdn} 节点，并向宿主声明需要附加的站内来源请求头。
  */
 final class HostProfile {
 

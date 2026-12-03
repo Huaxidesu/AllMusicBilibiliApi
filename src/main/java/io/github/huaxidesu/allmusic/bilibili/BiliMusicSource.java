@@ -50,7 +50,7 @@ public final class BiliMusicSource implements IMusicApi {
                 new OutlineCache(current.outlineCacheEntries(), current.outlineTtlMillis()),
                 this.cookies);
         this.gateway = created;
-        this.playback = new PlaybackService(created, new PlaybackPolicy());
+        this.playback = new PlaybackService(created, new PlaybackPolicy(), current.backupCdnHost());
     }
 
     @Override
