@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class PlaybackPolicyTest {
 
@@ -123,5 +124,29 @@ public class PlaybackPolicyTest {
         assertEquals(Quality.HIGH, Quality.parse(" HIGH "));
         assertNull(Quality.parse("unknown"));
         assertNull(Quality.parse(null));
+    }
+
+    @Test
+    public void chooseAllPrioritizesDistinctHostsBeforeDuplicatesAndMcdn() {
+        List<AudioCandidate> pool = Arrays.asList(
+                new AudioCandidate(96_000, "https://upos-sz-mirrorcos.bilivideo.com/96.m4a",
+                        true, true, 443, NOW + DURATION + 600_000L, 0, true),
+                new AudioCandidate(132_000, "https://upos-sz-mirrorcos.bilivideo.com/132.m4a",
+                        true, true, 443, NOW + DURATION + 600_000L, 1, true),
+                new AudioCandidate(132_000, "https://upos-sz-mirrorali.bilivideo.com/132.m4a",
+                        true, true, 443, NOW + DURATION + 600_000L, 2, true),
+                new AudioCandidate(96_000, "https://xy220.mcdn.bilivideo.cn:8082/mcdn.m4a",
+                        true, true, 8082, NOW + DURATION + 600_000L, 3, false),
+                new AudioCandidate(64_000, "https://upos-sz-mirrorhw.bilivideo.com/64.m4a",
+                        true, true, 443, NOW + DURATION + 600_000L, 4, true));
+        PlaybackPolicy policy = new PlaybackPolicy();
+        List<AudioCandidate> ranked = policy.chooseAll(pool, Quality.BALANCED, NOW, DURATION);
+        assertEquals(5, ranked.size());
+        assertEquals("https://upos-sz-mirrorcos.bilivideo.com/96.m4a", ranked.get(0).url());
+        assertEquals("https://upos-sz-mirrorhw.bilivideo.com/64.m4a", ranked.get(1).url());
+        assertEquals("https://upos-sz-mirrorali.bilivideo.com/132.m4a", ranked.get(2).url());
+        assertEquals("https://xy220.mcdn.bilivideo.cn:8082/mcdn.m4a", ranked.get(3).url());
+        assertEquals("https://upos-sz-mirrorcos.bilivideo.com/132.m4a", ranked.get(4).url());
+        assertTrue(ranked.get(3).url().contains("mcdn."));
     }
 }

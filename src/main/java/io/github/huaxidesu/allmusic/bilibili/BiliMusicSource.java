@@ -10,6 +10,7 @@ import com.coloryr.allmusic.server.core.objs.music.SongInfoObj;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -26,12 +27,31 @@ public final class BiliMusicSource implements IMusicApi {
     static final String SOURCE_ID = "bilibili";
 
     private static final int PAGE_SIZE = 10;
+    private static final int CANDIDATE_CACHE_LIMIT = 16;
+    private static final long CANDIDATE_CACHE_TTL_MILLIS = 15_000L;
 
     private final long clockOffset;
     private final CookieJar cookies = new CookieJar();
+    private final Map<String, CachedCandidates> candidateCache =
+            new LinkedHashMap<String, CachedCandidates>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, CachedCandidates> eldest) {
+                    return size() > CANDIDATE_CACHE_LIMIT;
+                }
+            };
     private volatile SourceConfig config = SourceConfig.defaults();
     private volatile CatalogGateway gateway;
     private volatile PlaybackService playback;
+
+    private static final class CachedCandidates {
+        final List<String> urls;
+        final long expiresAt;
+
+        CachedCandidates(List<String> urls, long expiresAt) {
+            this.urls = urls;
+            this.expiresAt = expiresAt;
+        }
+    }
 
     public BiliMusicSource() {
         this(0L);
@@ -51,6 +71,9 @@ public final class BiliMusicSource implements IMusicApi {
                 this.cookies);
         this.gateway = created;
         this.playback = new PlaybackService(created, new PlaybackPolicy(), current.backupCdnHost());
+        synchronized (candidateCache) {
+            candidateCache.clear();
+        }
     }
 
     @Override
@@ -127,27 +150,64 @@ public final class BiliMusicSource implements IMusicApi {
 
     @Override
     public String getPlayUrl(String id) {
+        List<String> urls = resolvePlayUrls(id, true);
+        return urls.isEmpty() ? null : urls.get(0);
+    }
+
+    /**
+     * 获取曲目的备用播放地址列表（不含主播放地址）。
+     * 故意省略 @Override，以便在旧版宿主 API 包下也能正常编译。
+     *
+     * @param id 曲目编号
+     * @return 按优先级排序的备用播放地址列表
+     */
+    public List<String> getPlayBackupUrls(String id) {
+        List<String> urls = resolvePlayUrls(id, false);
+        if (urls.size() <= 1) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(urls.subList(1, urls.size())));
+    }
+
+    private List<String> resolvePlayUrls(String id, boolean logOnEmpty) {
         if (!config.enabled()) {
-            return null;
+            return Collections.emptyList();
         }
         PartRef ref = PartRef.parse(id);
         if (ref == null) {
-            return null;
+            return Collections.emptyList();
         }
-        VideoOutline outline = gateway.outline(ref.videoId(), now());
+        long currentTime = now();
+        VideoOutline outline = gateway.outline(ref.videoId(), currentTime);
         if (outline == null) {
-            return null;
+            return Collections.emptyList();
         }
         VideoPage page = outline.page(ref.page());
         if (page == null) {
-            log("<red>稿件没有第 " + ref.page() + " 分 P：" + ref.videoId());
-            return null;
+            if (logOnEmpty) {
+                log("<red>稿件没有第 " + ref.page() + " 分 P：" + ref.videoId());
+            }
+            return Collections.emptyList();
         }
-        String url = playback.resolve(outline.bvid(), page, config.quality(), now());
-        if (url == null) {
-            log("<red>没有可用音轨：" + ref.queueId());
+        SourceConfig current = this.config;
+        String cacheKey = outline.bvid() + "#p" + page.number() + "#" + current.quality();
+        synchronized (candidateCache) {
+            CachedCandidates cached = candidateCache.get(cacheKey);
+            if (cached != null && cached.expiresAt > currentTime) {
+                return cached.urls;
+            }
         }
-        return url;
+        List<String> urls = playback.resolveCandidates(outline.bvid(), page, current.quality(), currentTime);
+        if (urls.isEmpty()) {
+            if (logOnEmpty) {
+                log("<red>没有可用音轨：" + ref.queueId());
+            }
+            return Collections.emptyList();
+        }
+        synchronized (candidateCache) {
+            candidateCache.put(cacheKey, new CachedCandidates(urls, currentTime + CANDIDATE_CACHE_TTL_MILLIS));
+        }
+        return urls;
     }
 
     @Override

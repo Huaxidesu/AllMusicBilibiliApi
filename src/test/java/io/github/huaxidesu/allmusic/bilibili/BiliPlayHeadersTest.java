@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 
 public class BiliPlayHeadersTest {
@@ -68,6 +69,10 @@ public class BiliPlayHeadersTest {
         Method method = BiliMusicSource.class.getDeclaredMethod(
                 "getPlayHeaders", String.class, String.class);
         Assert.assertEquals(Map.class, method.getReturnType());
+
+        Method backupMethod = BiliMusicSource.class.getDeclaredMethod(
+                "getPlayBackupUrls", String.class);
+        Assert.assertEquals(List.class, backupMethod.getReturnType());
 
         for (Method declared : BiliMusicSource.class.getDeclaredMethods()) {
             Assert.assertNotEquals("getPlayHeaderRules", declared.getName());
